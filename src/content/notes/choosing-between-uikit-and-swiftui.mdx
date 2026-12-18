@@ -1,92 +1,19 @@
 ---
-title: "How I Choose Between UIKit, AppKit, and SwiftUI Today"
+title: "Why I Still Prefer UIKit and AppKit"
 pubDate: 2026-12-17T11:17:00Z
-description: "Why I reach for the “old” UI frameworks when building for one platform with a coding agent, and SwiftUI when I want to ship on iPhone and Mac together."
+description: "A coding agent has made me appreciate long delegate method names. I’d still pick SwiftUI to ship on iPhone and Mac together."
 slug: choosing-between-uikit-and-swiftui
 published: true
 ---
 
-If I’m sure an app will only ever run on one platform, I reach for that platform’s “old” UI framework. For an iPhone app, I’d pick UIKit. For a Mac app, I’d pick AppKit.
+If I’m building an iPhone app, I’ll pick UIKit. For a Mac app, I’ll pick AppKit.
 
-If I wanted to ship on iPhone and Mac in the same week, I’d start with SwiftUI.
+I’ve grown quite fond of long delegate method names now that a coding agent does most of the typing.
 
-Working with a coding agent has made me more willing to write a view controller and wire up a few delegates. The agent can handle most of that work. I still have to [review and test what it wrote](https://docs.github.com/en/copilot/responsible-use/agents), and that’s where I appreciate how closely those delegate methods match the way I’d describe an interaction on a particular device.
+Take `scrollViewWillEndDragging`. Say I flick back toward the top of a photo gallery. If the scroll would stop five points from the top, I want it to go the extra five points. I don’t want the gallery to snap when I rotate my phone.
 
-## When I lift my finger
+I like that I can read the method name and know I’ve found the right place to make that change.
 
-Suppose I’m building a photo gallery. I scroll back toward the top, lift my finger, and the gallery comes to rest with the first row of photos clipped by a few points. I’d like it to go the rest of the way.
+If I wanted to ship on iPhone and Mac in the same week, I’d start with SwiftUI. My first question would be how much of the gallery I could share.
 
-Here’s the change I’d ask the agent to make.
-
-> When I flick toward the top and the gallery would stop within 20 points of the top, snap it to the top. Leave it alone when I rotate the phone.
-
-In UIKit, I can pretty much read that request back out of the [scroll view delegate method](https://developer.apple.com/documentation/uikit/uiscrollviewdelegate/scrollviewwillenddragging%28_%3Awithvelocity%3Atargetcontentoffset%3A%29) I’d expect the agent to change.
-
-```swift
-func scrollViewWillEndDragging(
-    _ scrollView: UIScrollView,
-    withVelocity velocity: CGPoint,
-    targetContentOffset: UnsafeMutablePointer<CGPoint>
-) {
-    let top = -scrollView.adjustedContentInset.top
-    let distance = targetContentOffset.pointee.y - top
-
-    if velocity.y < 0 && (0...20).contains(distance) {
-        targetContentOffset.pointee.y = top
-    }
-}
-```
-
-The detail I’d check first is how the agent defined “the top.” If the photos start below a navigation bar, an offset of zero can be the very thing that leaves the first row clipped.
-
-SwiftUI can do this too. In fact, Apple demonstrates almost exactly this behavior in [Beyond scroll views](https://developer.apple.com/videos/play/wwdc2023/10159/). There’s a detail in the talk about `ScrollTargetBehavior.updateTarget` that’s easy to miss.
-
-> SwiftUI calls this method when calculating where a scroll should end, but also in other contexts like when the ScrollView changes size.
-
-That last part matters because of the second sentence in my request. In UIKit, rotating the phone by itself won’t call `scrollViewWillEndDragging`. In SwiftUI, I’d also check what the agent’s snapping rule does when the gallery changes size.
-
-I’m happy to let an agent write the longer method signature. I like being able to tell from its name when my code will run.
-
-## If I were building just for the Mac
-
-Suppose the gallery is a Mac app and I want the window to snap to whole columns of thumbnails as I drag its edge. I’d ask the agent to leave the height alone and adjust only the width.
-
-AppKit’s [`windowWillResize(_:to:)`](https://developer.apple.com/documentation/appkit/nswindowdelegate/windowwillresize%28_%3Ato%3A%29) gives me the proposed window size and lets me return an adjusted one. I know exactly what I want to check in the agent’s code. Did it subtract the width of the sidebar before calculating how many thumbnails fit? What happens when I hide the sidebar?
-
-That’s what I like about these “old” frameworks. Whether I’m lifting my finger or dragging the edge of a window, I can point to the moment I want to change and ask the agent to make a small edit there.
-
-## Shipping on both platforms
-
-Now suppose I want both versions ready for launch. I could ask the agent to build the Mac gallery in AppKit while I’m tweaking the scrolling in UIKit.
-
-Then I decide to add a third sort option, by date imported. I can share the sorting code either way. With SwiftUI I can also share the part of the interface that offers those choices.
-
-```swift
-Picker("Sort by", selection: $sortOrder) {
-    Text("Date Taken").tag(SortOrder.dateTaken)
-    Text("Date Imported").tag(SortOrder.dateImported)
-    Text("Filename").tag(SortOrder.filename)
-}
-```
-
-I can put that picker in the iPhone gallery’s menu and in the Mac window’s toolbar. SwiftUI [chooses a default picker style](https://developer.apple.com/documentation/swiftui/pickerstyle/automatic) based on the platform and where I put it. When I decide that “Date Added” reads better, I have one label to change.
-
-Apple gave a much larger example in its [WWDC26 Platforms State of the Union](https://developer.apple.com/videos/play/wwdc2026/102/?id=408), crediting SwiftUI with making it easy to build the new Siri app by “enabling us to share code across all our platforms.”
-
-I’d still want to sit down at a Mac with a mouse. In that same gallery demo from WWDC23, Apple adds buttons for moving through a horizontal row of photos. It’s an easy detail to overlook if you’ve spent all afternoon swiping through photos on a phone.
-
-## Where the shared code ends
-
-Suppose I select three photos and then change the sort order. I expect the same three photos to stay selected, even if they’re now several rows apart.
-
-If I already have a custom `UICollectionView` on iOS, I can bring it into SwiftUI with [`UIViewRepresentable`](https://developer.apple.com/documentation/swiftui/uiviewrepresentable). That wrapper still needs UIKit. If I want to use an `NSCollectionView` on the Mac, I need a separate [`NSViewRepresentable`](https://developer.apple.com/documentation/swiftui/nsviewrepresentable) wrapper for AppKit.
-
-There’s more work here than getting the grid on screen. As Apple puts it in the UIKit wrapper’s documentation,
-
-> The system doesn’t automatically communicate changes occurring within your view to other parts of your SwiftUI interface.
-
-I’d keep a shared set of selected photo IDs in SwiftUI. On each platform, I’d have a coordinator translate selection changes from the grid into those IDs. After a sort, each wrapper has to find the new positions of the selected photos and update its grid.
-
-Here’s the bug I’d look for in the agent’s first build. The toolbar still says “3 selected,” but the highlights stayed in the same three squares. Now I have to check which photos are highlighted on both platforms, even though the sort picker and the selection count are shared.
-
-So when I’m trying to ship on both platforms quickly, I look at the screen people will spend the most time in. If I can share the whole gallery in SwiftUI, that’s a big head start. If I can only share the toolbar, I’d budget time for two implementations of the hardest part of the app, even with a coding agent writing both.
+If all I can share is the toolbar, I’m back to UIKit and AppKit.
