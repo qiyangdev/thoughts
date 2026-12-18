@@ -1,0 +1,120 @@
+---
+title: "Using Apple’s Foundation Models in My iOS Task Manager"
+pubDate: 2026-12-15T03:56:00Z
+description: "How I used Apple’s on-device model in an iOS task manager, with Swift examples of text generation and guided generation."
+slug: on-device-ai-in-today
+published: true
+---
+
+import DitheredImage from '@/components/DitheredImage.astro';
+import taskListLight from './assets/on-device-ai-in-today/task-list-light.webp';
+import taskListDark from './assets/on-device-ai-in-today/task-list-dark.webp';
+import dailyReviewLight from './assets/on-device-ai-in-today/daily-review-light.webp';
+import dailyReviewDark from './assets/on-device-ai-in-today/daily-review-dark.webp';
+import suggestionsLight from './assets/on-device-ai-in-today/suggestions-light.webp';
+import suggestionsDark from './assets/on-device-ai-in-today/suggestions-dark.webp';
+
+One of my first tests with Apple’s Foundation Models framework was to put two tasks in the wrong order. In Today, a task manager I’m building for iOS, I put “Pick up the printed slides” above “Email the slides to the print shop.”
+
+I wanted to see if the on-device model would swap them. It left them alone.
+
+## Testing task order
+
+I ran a second test on the iPhone Duo simulator. The print shop needed the file by 3 p.m. I could pick up the prints at 4, and rehearsal started at 5.
+
+This time the email came first. I’d supplied the times in this test, though, so it didn’t tell me how the app would handle my original two tasks without them.
+
+To test this again, I’d keep the wording fixed and change one thing at a time. First, I’d reverse the input order. Then I’d try two unrelated tasks with the same times. A list sorted by time alone would also pass this test.
+
+## Generating a short review
+
+For the Daily Review widget, I wanted a sentence I could read at a glance. Here’s what the model wrote after I checked off the email and the pickup.
+
+> You’ve sent the slides and picked them up.\
+> Let’s grab coffee and finish rehearsing the talk.
+
+A plain string works well here. This standalone Swift example shows how to get one from a [LanguageModelSession](https://developer.apple.com/documentation/foundationmodels/languagemodelsession). I’ve used a different set of tasks so you can try it on its own.
+
+```swift
+import FoundationModels
+
+func sampleReview() async throws -> String? {
+    guard case .available = SystemLanguageModel.default.availability else {
+        return nil
+    }
+
+    let session = LanguageModelSession()
+    let response = try await session.respond(to: """
+        Write one sentence about my day.
+        I returned my library books. I still need to buy milk.
+        """)
+    return response.content
+}
+```
+
+There are two ways this example can end without a summary. If the [system model](https://developer.apple.com/documentation/foundationmodels/systemlanguagemodel) is unavailable, the function returns `nil` before starting a request. If the request itself fails, the function throws. That distinction matters in Settings, where I want to explain why a feature is disabled. For example, someone who has turned off Apple Intelligence needs a different message from someone waiting for the model to finish downloading.
+
+## Getting a list of suggestions
+
+On the New Task screen, I need a separate row for each suggestion so I can select or deselect it. I tried entering both tasks in one sentence.
+
+> Email the slides by 3 p.m. and pick up the prints at 4 p.m.
+
+The suggestions were “Email the slides” and “Pick up the prints.” Both times were gone.
+
+For a list like this, I’d rather get a Swift array than split a paragraph on line breaks and strip out bullets. With [guided generation](https://developer.apple.com/documentation/foundationmodels/generating-swift-data-structures-with-guided-generation), I can pass the type I want directly to `respond`.
+
+Here’s a small example you can try alongside `sampleReview()`.
+
+```swift
+func sampleErrands() async throws -> [String]? {
+    guard case .available = SystemLanguageModel.default.availability else {
+        return nil
+    }
+
+    let session = LanguageModelSession()
+    let response = try await session.respond(
+        to: "List each errand with its time. Return books by noon and buy milk at 5.",
+        generating: [String].self
+    )
+    return response.content
+}
+```
+
+For that last example, both of these arrays would pass Swift’s type check.
+
+```swift
+let complete = ["Return books by noon", "Buy milk at 5"]
+let incomplete = ["Return books", "Buy milk"]
+```
+
+If I were writing a test for this example, checking that the array had two items would miss the bug. I’d also check that noon was still attached to the books and 5 to the milk. I’d accept “12 p.m.” for “noon,” too.
+
+Looking at the New Task screen, I can see why I might tap Save too quickly. I can still see “3 p.m.” and “4 p.m.” on the screen. Both appear only in the original note above the suggestions. In this case, I’d deselect both suggestions and save the whole sentence as one task.
+
+<figure>
+  <DitheredImage
+    light={taskListLight}
+    dark={taskListDark}
+    alt="Today lists emailing the slides by 3 p.m., collecting the prints at 4 p.m., rehearsing at 5 p.m., then buying coffee."
+  />
+  <figcaption>With times included, Today put the 3 p.m. email before the 4 p.m. pickup.</figcaption>
+</figure>
+
+<figure>
+  <DitheredImage
+    light={dailyReviewLight}
+    dark={dailyReviewDark}
+    alt="The Daily Review widget preview shows a short sample summary about a prototype, a design review, testing and an evening walk."
+  />
+  <figcaption>The Daily Review widget in the iOS widget gallery shows a sample summary.</figcaption>
+</figure>
+
+<figure>
+  <DitheredImage
+    light={suggestionsLight}
+    dark={suggestionsDark}
+    alt="The two selected suggestions omit the times shown in the original sentence."
+  />
+  <figcaption>On the New Task screen, both times appear in the original note but disappear from the suggested tasks.</figcaption>
+</figure>

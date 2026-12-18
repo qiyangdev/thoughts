@@ -13,8 +13,9 @@ const clamp = (value: number, min: number, max: number) => Math.min(Math.max(val
 
 function brightness({ gray, inside }: Bitmap): Float32Array {
   const tones = gray.filter((_, i) => inside[i]).sort();
-  const low = tones[Math.floor(tones.length * 0.02)];
   const high = tones[Math.floor(tones.length * 0.98)];
+  // Keep sparse text and controls visible on mostly white screenshots.
+  const low = Math.max(0, Math.min(tones[Math.floor(tones.length * 0.02)], high - 128));
   return Float32Array.from(gray, (value) => clamp((value - low) / Math.max(high - low, 1), 0, 1));
 }
 

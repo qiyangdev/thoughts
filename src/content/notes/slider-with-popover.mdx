@@ -1,0 +1,26 @@
+---
+title: "Slider with Popover"
+pubDate: 2026-11-03T02:06:44Z
+description: "A SwiftUI slider with a value popover, inspired by a design in Apple Books."
+slug: slider-with-popover
+published: true
+---
+
+import DitheredImage from '@/components/DitheredImage.astro';
+import sliderWithPopoverLight from './assets/slider-with-popover/iphone-duo-slider-with-popover-light.webp';
+import sliderWithPopoverDark from './assets/slider-with-popover/iphone-duo-slider-with-popover-dark.webp';
+
+In SwiftUI, a `Slider` does not display its current value as text by default. One option is to use `LabeledContent`. Another is to place a `Text` view next to the slider in an `HStack`. Both are simple ways to make the value clear.
+
+While using Apple Books, I noticed another approach: showing the current value in a popover above the slider's thumb. I liked this design and wanted to try something similar in SwiftUI.
+
+The popover keeps the value close to the part of the slider you move. This makes it easy to connect the thumb's position with the value it represents.
+
+<figure style="max-width: 26rem; margin: 1.5em auto;">
+  <DitheredImage
+    light={sliderWithPopoverLight}
+    dark={sliderWithPopoverDark}
+    alt="A slider set to 0.50 with its value displayed in a popover on iPhone Duo"
+  />
+  <figcaption>On iPhone Duo, the popover shows 0.50 just above the slider’s thumb.</figcaption>
+</figure>

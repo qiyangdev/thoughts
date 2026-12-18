@@ -1,31 +1,11 @@
-# Twoism
+# Thoughts
 
-An Astro template for a short intro and a list of notes. Named after the 1995 Boards of Canada EP.
+I’m Qiyang Wang, a software engineer at Xiaomi in Beijing, China.
 
-Demo: [twoism.pages.dev](https://twoism.pages.dev)
+One of my side projects is Today, a task manager whose widget shows what I’ve finished and what’s left for the day.
 
-## Preview
+You can find my writing at [qiyang.dev](https://qiyang.dev) and my projects on [GitHub](https://github.com/qiyangdev).
 
-| Light | Dark |
-| --- | --- |
-| ![Home page in light mode](.github/assets/home-light.webp) | ![Home page in dark mode](.github/assets/home-dark.webp) |
-| ![A note in light mode](.github/assets/note-light.webp) | ![A note in dark mode](.github/assets/note-dark.webp) |
+## License
 
-## Start
-
-```sh
-bun create astro@latest --template esafev/twoism
-bun run dev
-```
-
-## Customize
-
-Your name, links and site URL live in `src/consts.ts`, the intro in `src/content/intro.mdx`, notes in `src/content/notes`.
-
-## Scripts
-
-```sh
-bun run note:create "Title" "Description"   # draft note
-bun run portrait:create photo.jpg           # dithered portrait, macOS
-bun run image:dither photo.jpg              # dithered image for a note
-```
+The site’s source code is available under the [MIT License](LICENSE). I reserve all rights to my original writing, images, and profile photos.
